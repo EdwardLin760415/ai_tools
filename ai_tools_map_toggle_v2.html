@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI 工具互動式分類地圖（含企業適用說明，可切換深/淺色）</title>
+  <style>
+    :root {
+      --bg:#0b1020; --card:#111a30; --text:#e8eefc; --muted:#a7b5da; --accent:#7aa2ff; --accent-2:#3dd7c4; --border:#26345a;
+    }
+    :root[data-theme="light"] {
+      --bg:#f7f9fc; --card:#ffffff; --text:#1a1a1a; --muted:#555; --accent:#2f70ff; --accent-2:#00b894; --border:#d0d7e2;
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; padding:24px; background: var(--bg); color:var(--text);
+           font-family: system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",Arial,sans-serif; line-height:1.6; }
+    .wrap { max-width:1100px; margin:0 auto; background: var(--card);
+            border:1px solid var(--border); border-radius:16px; padding:20px; box-shadow:0 6px 20px rgba(0,0,0,0.18); }
+    h1 { margin:0 0 8px; font-size:24px; }
+    p.desc { margin:0 0 16px; color:var(--muted); }
+    .toolbar { display:grid; grid-template-columns:1fr auto auto auto; gap:12px; margin-bottom:16px; align-items:center; }
+    .search { position:relative; }
+    .search input { width:100%; padding:10px 14px 10px 36px; background:var(--card); color:var(--text);
+                    border:1px solid var(--border); border-radius:10px; outline:none; }
+    .search svg { position:absolute; top:50%; left:10px; transform:translateY(-50%); width:18px; height:18px; opacity:0.7; }
+    .btn { background:linear-gradient(180deg, var(--accent), color-mix(in oklab, var(--accent) 65%, black)); color:#fff; border:none; padding:10px 14px; border-radius:10px;
+           cursor:pointer; font-weight:600; box-shadow:0 3px 10px rgba(0,0,0,0.15); }
+    .btn.alt { background:linear-gradient(180deg, var(--accent-2), color-mix(in oklab, var(--accent-2) 65%, black)); }
+    .tree { display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:16px; }
+    details { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:10px 12px; }
+    summary { cursor:pointer; font-weight:700; list-style:none; outline:none; display:flex; align-items:center; gap:8px; }
+    summary::marker{display:none;}
+    .badge { font-size:12px; color:#fff; background:var(--accent-2); padding:2px 8px; border-radius:999px; }
+    ul { margin:8px 0 0 22px; padding:0; }
+    li { margin:8px 0; }
+    mark { background:#ffe69a; color:#000; padding:0 2px; border-radius:4px; }
+    .footer { color:var(--muted); font-size:12px; margin-top:18px; }
+    .theme-toggle {
+      display:inline-flex; align-items:center; gap:8px; background:transparent; border:1px solid var(--border);
+      padding:10px 14px; border-radius:10px; cursor:pointer; color:var(--text);
+    }
+    .tool-line { display:block; }
+    .tool-name { font-weight:600; }
+    .tool-desc { display:block; font-size:13px; color:var(--muted); margin-left:22px; margin-top:2px; }
+    .muted { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>AI 工具互動式分類地圖（可切換深 / 淺色）</h1>
+    <p class="desc">支援快速搜尋、全部展開/收合與主題切換（會記住上次設定）。每個工具皆附「企業適用說明」。</p>
+
+    <div class="toolbar">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+        <input id="q" type="search" placeholder="搜尋工具或用途（例：NotebookLM、繪圖、逐字稿、設計系統…）" />
+      </div>
+      <button class="btn" id="expand">全部展開</button>
+      <button class="btn alt" id="collapse">全部收合</button>
+      <button class="theme-toggle" id="themeBtn">🌙 深色</button>
+    </div>
+
+    <div class="tree" id="tree"></div>
+    <div class="footer">資料來源：使用者提供清單。分類與用途說明僅供企業內部評估參考。</div>
+  </div>
+
+<script>
+// 支援「字串」或「{ name, desc }」兩種格式，方便後續擴充
+const data = {
+  "聊天 / 助理": [
+    { name: "ChatGPT", desc: "適用設計系統框架、內部知識助理、客服問答自動化、流程腳本原型" },
+    { name: "Claude", desc: "適用長文審閱與摘要、法務／政策草案建議、技術文件校對" },
+    { name: "Gemini", desc: "適用行銷素材產出、跨語言搜尋研究、簡報草稿生成" },
+    { name: "Perplexity", desc: "適用研究導向搜尋、競品掃描、來源佐證整理" },
+    { name: "FELO", desc: "適用公司內部知識庫查詢、文件問答與 SOP 導引" },
+    { name: "Genspark.ai", desc: "適用企劃靈感發散、工作坊構想、活動腳本構成" }
+  ],
+  "筆記 / 知識管理": [
+    { name: "NotebookLM", desc: "適用內部資料彙整、會議紀要、專案背景讀書包、教學手冊整理" },
+    { name: "Notion", desc: "適用知識庫維運、專案管理、團隊 Wiki 與 SOP 版控" },
+    { name: "Napkin", desc: "適用靈感卡片化、研究摘錄與關聯、創意工作流" },
+    { name: "Gamma", desc: "適用一鍵簡報／提案文件、產品介紹稿快速產出" }
+  ],
+  "設計 / 視覺生成": [
+    { name: "Canva", desc: "適用社群視覺、教材講義、品牌模板、行銷活動素材" },
+    { name: "Leonardo", desc: "適用產品視覺概念稿、風格探索、情境合成圖" },
+    { name: "DALL·E 3", desc: "適用創意插圖、情境圖、品牌風格探索（搭配文案生成）" },
+    { name: "bolt.new", desc: "適用行銷落地頁原型、活動頁快速製作與 A/B 腳本" },
+    { name: "lovable.dev", desc: "適用前端原型到最小可行版本（MVP）快速迭代" }
+  ],
+  "程式開發 / IDE": [
+    { name: "AI Cursor", desc: "適用程式對話協作、重構與單元測試草擬、Code Review 輔助" },
+    { name: "Vibe Coding", desc: "適用即時團隊協作、Pair Programming、任務驅動開發" },
+    { name: "Replit", desc: "適用雲端原型、教學環境、內部工具快速托管" },
+    { name: "Windsurf", desc: "適用大型專案導覽、重構輔助、跨檔案修改與指令流" },
+    { name: "Manus", desc: "適用規格→程式生成、測試案例草擬、文件同步" },
+    { name: "Skywork", desc: "適用企業內部代理流程、任務自動化與 API 串接" },
+    { name: "MinMax", desc: "適用資料處理腳本、批次自動化與排程任務" },
+    { name: "AI Agent", desc: "適用多步驟自動化、RPA/資料同步、跨系統整合" }
+  ],
+  "語音 / 逐字稿": [
+    { name: "GOOD TAPE", desc: "適用訪談逐字稿、會議記錄、採訪資料整理與重點摘要" },
+    { name: "雅婷逐字稿", desc: "適用中文逐字稿、會議重點整理、教育訓練教材製作" }
+  ]
+};
+
+function renderTree(container) {
+  container.innerHTML = "";
+  Object.entries(data).forEach(([cat, tools]) => {
+    const details = document.createElement("details");
+    details.open = true;
+    const summary = document.createElement("summary");
+    summary.innerHTML = `<span>📁 ${cat}</span><span class="badge">${tools.length}</span>`;
+    details.appendChild(summary);
+
+    const ul = document.createElement("ul");
+    tools.forEach(t => {
+      const li = document.createElement("li");
+      const name = typeof t === "string" ? t : (t.name || "");
+      const desc = typeof t === "string" ? "" : (t.desc || "");
+      li.innerHTML = `
+        <span class="tool-line">🔹 <span class="tool-text tool-name">${name}</span></span>
+        ${desc ? `<span class="tool-desc"><span class="desc-text">${desc}</span></span>` : ""}
+      `;
+      ul.appendChild(li);
+    });
+    details.appendChild(ul);
+    container.appendChild(details);
+  });
+}
+
+function expandAll(open) {
+  document.querySelectorAll("#tree details").forEach(d => d.open = open);
+}
+
+function escapeRegExp(string) {
+  return string.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function highlight(text, query) {
+  if (!query) return text;
+  const safe = escapeRegExp(query);
+  return text.replace(new RegExp(safe, "ig"), m => `<mark>${m}</mark>`);
+}
+
+function applySearch(query) {
+  const q = query.trim();
+  const detailsNodes = document.querySelectorAll("#tree details");
+  detailsNodes.forEach(d => {
+    const cat = d.querySelector("summary span").textContent;
+    const liList = Array.from(d.querySelectorAll("li"));
+    let matchAny = false;
+    liList.forEach(li => {
+      const nameNode = li.querySelector(".tool-name");
+      const descNode = li.querySelector(".desc-text");
+      const name = nameNode ? nameNode.textContent : "";
+      const desc = descNode ? descNode.textContent : "";
+      const text = `${cat} ${name} ${desc}`;
+      const isMatch = q ? text.toLowerCase().includes(q.toLowerCase()) : true;
+
+      // 高亮名稱與描述
+      if (nameNode) nameNode.innerHTML = highlight(name, q);
+      if (descNode)  descNode.innerHTML  = highlight(desc, q);
+
+      li.style.display = isMatch ? "" : "none";
+      matchAny = matchAny || isMatch;
+    });
+    d.style.display = matchAny ? "" : "none";
+    d.open = matchAny;
+  });
+}
+
+function setTheme(mode){
+  const root = document.documentElement;
+  root.setAttribute('data-theme', mode);
+  localStorage.setItem('ai-tools-theme', mode);
+  document.getElementById('themeBtn').textContent = mode === 'dark' ? '🌙 深色' : '☀️ 淺色';
+}
+
+function toggleTheme(){
+  const current = document.documentElement.getAttribute('data-theme') || 'dark';
+  setTheme(current === 'dark' ? 'light' : 'dark');
+}
+
+const saved = localStorage.getItem('ai-tools-theme');
+if (saved === 'light' || saved === 'dark') {
+  document.documentElement.setAttribute('data-theme', saved);
+}
+
+const tree = document.getElementById("tree");
+renderTree(tree);
+document.getElementById("expand").addEventListener("click", () => expandAll(true));
+document.getElementById("collapse").addEventListener("click", () => expandAll(false));
+document.getElementById("q").addEventListener("input", (e) => applySearch(e.target.value));
+document.getElementById("themeBtn").addEventListener("click", toggleTheme);
+</script>
+</body>
+</html>
